@@ -397,6 +397,7 @@ public class NDRCommonQuestionsDictionary {
             String ndrCodedValue;
             Integer[] formEncounterTypeTargets = {Utils.ADULT_INITIAL_ENCOUNTER_TYPE, Utils.PED_INITIAL_ENCOUNTER_TYPE,
                     Utils.INITIAL_ENCOUNTER_TYPE, Utils.HIV_Enrollment_Encounter_Type_Id,
+                    Utils.Client_Tracking_And_Termination_Encounter_Type_Id,
                     Utils.Discontinuation_Encounter_Type_Id, Utils.Care_Care_1c_Encounter_Type_Id};
 
             List<Obs> obsListForEncounterTypesValues = Utils.extractObsList(groupedObsByEncounterTypes, Arrays.asList(formEncounterTypeTargets));
@@ -621,6 +622,7 @@ public class NDRCommonQuestionsDictionary {
     public HIVQuestionsType createHIVQuestionType(Patient patient, Map<Object, List<Obs>> groupedpatientBaselineObsByConcept,
                                                   Map<Object, List<Obs>> groupedpatientBaselineObsByEncounterType) throws DatatypeConfigurationException {
         Integer[] targetEncounterTypes = {Utils.HIV_Enrollment_Encounter_Type_Id, Utils.ART_COMMENCEMENT_ENCOUNTER_TYPE,
+                Utils.Client_Tracking_And_Termination_Encounter_Type_Id,
                 Utils.Discontinuation_Encounter_Type_Id, Utils.Care_Care_1c_Encounter_Type_Id};
         HIVQuestionsType hivQuestionsType = null;
         List<Obs> obsList = Utils.extractObsList(groupedpatientBaselineObsByEncounterType, Arrays.asList(targetEncounterTypes));
@@ -810,10 +812,12 @@ public class NDRCommonQuestionsDictionary {
             if (obs != null) {
                 hivQuestionsType.setStoppedTreatment(Boolean.TRUE);
                 obs = Utils.extractObs(Utils.DISCONTINUED_CARE, obsListId);
-                if (obs != null) {
+                if (obs != null && obs.getValueCoded() != null) {
                     valueCoded = obs.getValueCoded().getConceptId();
-                    ndrCode = getMappedValue(valueCoded);
-                    hivQuestionsType.setReasonForStoppedTreatment(ndrCode);
+                    ndrCode = getHIVQuestionMappedValue(valueCoded);
+                    if (ndrCode != null && !ndrCode.isEmpty()) {
+                        hivQuestionsType.setReasonForStoppedTreatment(ndrCode);
+                    }
                 }
                 obs = Utils.extractLastObs(Utils.DATE_OF_DISCONTINUED_CARE, obsListId);
                 if (obs != null) {
@@ -851,6 +855,16 @@ public class NDRCommonQuestionsDictionary {
                         valueDateTime = obs.getValueDate();
                         hivQuestionsType.setDeathDate(utils.getXmlDate(valueDateTime));
                     }
+                }
+            }
+
+            obs = Utils.extractObsByValues(Utils.REASON_FOR_TERMINATION_CONCEPT, 167296, obsList);
+            if (obs != null)  {
+                hivQuestionsType.setStoppedTreatment(Boolean.TRUE);
+                obs = Utils.extractLastObs(Utils.DATE_OF_DISCONTINUED_CARE, obsListId);
+                if (obs != null) {
+                    valueDateTime = obs.getValueDate();
+                    hivQuestionsType.setDateStoppedTreatment(utils.getXmlDate(valueDateTime));
                 }
             }
 

@@ -1,5 +1,6 @@
 package org.openmrs.module.nigeriaemr.ndrfactory;
 
+import org.openmrs.module.nigeriaemr.ndrUtils.NdrErrorTranslator;
 import org.openmrs.module.nigeriaemr.ndrUtils.Validator;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -17,6 +18,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,11 +70,14 @@ public class NDRUtils {
 		
 		private final String message;
 		
-		SchemaError(String visitDate, String visitId, String section, String message) {
+		private final String technical;
+		
+		SchemaError(String visitDate, String visitId, String section, String message, String technical) {
 			this.visitDate = visitDate;
 			this.visitId = visitId;
 			this.section = section;
 			this.message = message;
+			this.technical = technical;
 		}
 		
 		public String getVisitDate() {
@@ -83,13 +88,28 @@ public class NDRUtils {
 			return visitId;
 		}
 		
+		/** The section of the record in words, e.g. "Pharmacy - Regimen (ART refill)". */
 		public String getSection() {
 			return section;
 		}
 		
+		/** What is wrong, in plain language. */
 		public String getMessage() {
 			return message;
 		}
+		
+		/** Element path and the original validator wording, for support and developers. */
+		public String getTechnical() {
+			return technical;
+		}
+	}
+	
+	/**
+	 * Wraps a message that could not be located against an element (e.g. the marshaller's own
+	 * single message) so it is still phrased for the user.
+	 */
+	public static SchemaError singleError(String message) {
+		return buildError("", "", "", Collections.singletonList(message));
 	}
 	
 	/**
@@ -124,7 +144,8 @@ public class NDRUtils {
 			}
 
 			private void collect(SAXParseException exception) {
-				String message = cleanMessage(exception.getMessage());
+				//the raw wording is kept here; it is translated once the element path is known
+				String message = exception.getMessage();
 				Node element = null;
 				try {
 					element = (Node) validator.getProperty(CURRENT_ELEMENT_NODE);
@@ -157,12 +178,44 @@ public class NDRUtils {
 			Element visit = findVisit(element);
 			String visitDate = visit != null ? childText(visit, "VisitDate") : "";
 			String visitId = visit != null ? firstNonEmpty(childText(visit, "VisitID"), childText(visit, "VisitId")) : "";
-			errors.add(new SchemaError(visitDate, visitId, elementPath(element), join(entry.getValue())));
+			errors.add(buildError(visitDate, visitId, elementPath(element), entry.getValue()));
 		}
 		for (String message : unlocated) {
-			errors.add(new SchemaError("", "", "", message));
+			errors.add(buildError("", "", "", Collections.singletonList(message)));
 		}
 		return errors;
+	}
+	
+	/**
+	 * Turns the raw validator messages reported against one element into a row phrased for the
+	 * user, keeping the original wording in the technical column.
+	 */
+	private static SchemaError buildError(String visitDate, String visitId, String path, List<String> rawMessages) {
+		List<String> problems = new ArrayList<>();
+		List<String> technical = new ArrayList<>();
+		for (String raw : useful(rawMessages)) {
+			String problem = NdrErrorTranslator.translate(raw, path);
+			if (!problems.contains(problem)) {
+				problems.add(problem);
+			}
+			technical.add(cleanMessage(raw));
+		}
+		String detail = path == null || path.isEmpty() ? join(technical) : path + " - " + join(technical);
+		return new SchemaError(visitDate, visitId, NdrErrorTranslator.sectionLabel(path), join(problems), detail);
+	}
+	
+	/**
+	 * Xerces raises a specific message and then a generic one for the same bad value. Keep only the
+	 * specific ones so the CSV carries one readable sentence per problem.
+	 */
+	private static List<String> useful(List<String> rawMessages) {
+		List<String> specific = new ArrayList<>();
+		for (String raw : rawMessages) {
+			if (!NdrErrorTranslator.isGenericFollowUp(raw)) {
+				specific.add(raw);
+			}
+		}
+		return specific.isEmpty() ? rawMessages : specific;
 	}
 	
 	private static Element findVisit(Node node) {

@@ -74,9 +74,9 @@ public class MortalityDictionary {
         mortalityDictionary3.put(165890,"SelfDiscontinuation");
         mortalityDictionary.put(167230,"DuplicateRecord");
         mortalityDictionary.put(167231,"CouldNotVerifyClient");
-        mortalityDictionary.put(5240,"LTFU");
-       /* mortalityDictionary.put(0,"SelfTransfer");
-        mortalityDictionary.put(0,"TreatmentStop");*/
+        mortalityDictionary3.put(5240,"LTFU");
+       /* mortalityDictionary.put(0,"SelfTransfer");*/
+        mortalityDictionary.put(167296,"TreatmentStop");
 
         mortalityDictionary.put(1065, "YES");
         mortalityDictionary.put(1066, "NO");
