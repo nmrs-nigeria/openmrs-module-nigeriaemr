@@ -884,8 +884,10 @@ public class Utils {
 		if (obsList == null) {
 			return null;
 		}
-		return obsList.stream().filter(ele -> ele.getConcept().getConceptId() == conceptID &&
-				ele.getValueCoded().getId() == valueCoded).findFirst().orElse(null);
+		return obsList.stream().filter(ele -> ele.getConcept() != null
+				&& ele.getConcept().getConceptId() == conceptID
+				&& ele.getValueCoded() != null
+				&& ele.getValueCoded().getConceptId() == valueCoded).findFirst().orElse(null);
 	}
 	
 	public static Obs extractObsByValues1(int conceptID, int valueCoded, List<Obs> obsList) {

@@ -206,7 +206,7 @@ public class NDRExtractor {
 					+ " \n" + ex.getMessage(), LoggerUtils.LogFormat.FATAL, LoggerUtils.LogLevel.live);
 		}
 		if (schemaErrors.isEmpty()) {
-			schemaErrors.add(new NDRUtils.SchemaError("", "", "", message));
+			schemaErrors.add(NDRUtils.singleError(message));
 		}
 
 		String csvFile = Paths.get(dir2.getParent(), batchId+"_error_list.csv").toString();
@@ -218,8 +218,9 @@ public class NDRExtractor {
 			writer = Files.newBufferedWriter(Paths.get(csvFile), StandardOpenOption.APPEND, StandardOpenOption.CREATE);
 			try (final CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
 				if (writeHeader) {
+					//Patient ID must stay in the second column: NdrExtractionService reads it by index
 					printer.printRecord("File Name", "Patient ID", "Treatment Status", "Patient Name", "Visit Date",
-							"Visit ID", "Section", "Error Message");
+							"Visit ID", "Section", "What Is Wrong", "Technical Detail");
 				}
 				String stopped = " ";
 				if(container != null && container.getIndividualReport() != null && container.getIndividualReport().getCondition() != null
@@ -240,7 +241,7 @@ public class NDRExtractor {
 				for (NDRUtils.SchemaError schemaError : schemaErrors) {
 					printer.printRecord(file.getName(), patient.getId(), stopped, patient.getPersonName(),
 							schemaError.getVisitDate(), schemaError.getVisitId(), schemaError.getSection(),
-							schemaError.getMessage());
+							schemaError.getMessage(), schemaError.getTechnical());
 				}
 			}
 			writer.close();
